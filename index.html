@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Lilly Tech">
+  <title>Admin Limpieza Segura · LillyTech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --ink:#191f2e;
+      --paper:#f6f2ea;
+      --paper-2:#fffaf1;
+      --line:#ded4c4;
+      --muted:#7c746a;
+      --brass:#c39a45;
+      --sage:#597767;
+      --rust:#bd543d;
+      --blue:#3e668f;
+      --ok:#2f7d56;
+      --warn:#b8841f;
+      --bad:#b83f3f;
+      --radius:8px;
+      --shadow:0 16px 38px rgba(25,31,46,.12);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:"IBM Plex Sans", system-ui, sans-serif;
+      color:var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(195,154,69,.18), transparent 34rem),
+        linear-gradient(180deg,#faf6ee 0%,#efe8db 100%);
+      min-height:100vh;
+    }
+    button,input,select{font:inherit}
+    button{cursor:pointer;border:0}
+    .topbar{
+      position:sticky;top:0;z-index:20;
+      background:rgba(250,246,238,.92);
+      border-bottom:1px solid var(--line);
+      backdrop-filter:blur(14px);
+    }
+    .topin{
+      max-width:1240px;margin:0 auto;padding:14px 20px;
+      display:flex;align-items:center;gap:14px;
+    }
+    .seal{
+      width:42px;height:42px;border-radius:50%;
+      display:grid;place-items:center;
+      background:var(--ink);color:var(--paper);
+      font:700 1rem "Fraunces", serif;
+    }
+    .brand{margin-right:auto}
+    .brand h1{font:700 1.18rem "Fraunces", serif;margin:0}
+    .brand p{margin:2px 0 0;color:var(--muted);font-size:.84rem}
+    main{max-width:1240px;margin:0 auto;padding:22px 20px 48px}
+    .panel{
+      background:var(--paper-2);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+    }
+    .login{
+      min-height:calc(100vh - 76px);
+      display:grid;place-items:center;padding:26px 16px;
+    }
+    .login-card{width:min(440px,100%);padding:26px}
+    .login-card h2{font:700 1.7rem "Fraunces", serif;margin:0 0 6px}
+    .login-card p{margin:0 0 20px;color:var(--muted)}
+    .field{display:flex;flex-direction:column;gap:6px}
+    .field label{
+      font-size:.72rem;font-weight:700;text-transform:uppercase;
+      letter-spacing:.05em;color:var(--muted);
+    }
+    .field input,.field select{
+      width:100%;border:1px solid var(--line);
+      background:#fff;border-radius:7px;
+      padding:10px 11px;color:var(--ink);
+    }
+    .field input:focus,.field select:focus{outline:2px solid rgba(195,154,69,.28);border-color:var(--brass)}
+    .login-grid{display:grid;gap:13px}
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      min-height:40px;border-radius:7px;padding:9px 14px;
+      font-weight:700;color:var(--ink);background:#e6dccb;
+      border:1px solid rgba(25,31,46,.08);
+    }
+    .btn.primary{background:var(--ink);color:var(--paper)}
+    .btn.brass{background:var(--brass);color:#1d1609}
+    .btn.sage{background:var(--sage);color:#fff}
+    .btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .notice{
+      display:none;margin-top:14px;border-radius:7px;padding:10px 12px;
+      font-size:.9rem;background:#fff0e9;color:#8d321e;border:1px solid #e9c5b7;
+    }
+    .notice.show{display:block}
+    .admin{display:none}
+    .admin.show{display:block}
+    .toolbar{
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+      margin-bottom:16px;
+    }
+    .toolbar .spacer{flex:1}
+    .filters{
+      padding:16px;
+      display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));
+      gap:12px;margin-bottom:18px;
+    }
+    .stats{
+      display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;
+    }
+    .stat{padding:16px}
+    .stat span{display:block;color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+    .stat b{display:block;font:700 2rem "Fraunces", serif;margin-top:4px}
+    .tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+    .tab{
+      border:1px solid var(--line);background:rgba(255,250,241,.72);
+      border-radius:7px;padding:9px 12px;font-weight:700;color:var(--muted);
+    }
+    .tab.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+    .table-card{overflow:hidden}
+    .table-head{
+      display:flex;align-items:center;gap:12px;justify-content:space-between;
+      padding:14px 16px;border-bottom:1px solid var(--line);
+    }
+    .table-head h2{font:700 1.1rem "Fraunces", serif;margin:0}
+    .table-head p{margin:2px 0 0;color:var(--muted);font-size:.86rem}
+    .table-wrap{overflow:auto;max-height:62vh}
+    table{width:100%;border-collapse:collapse;font-size:.9rem;background:#fff}
+    th,td{padding:10px 12px;border-bottom:1px solid #ece4d8;text-align:left;vertical-align:top}
+    th{
+      position:sticky;top:0;z-index:1;background:#f7efe2;
+      color:#5f574d;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;
+    }
+    tbody tr:hover{background:#fffaf1}
+    .mono{font-family:"IBM Plex Mono", monospace;font-size:.78rem}
+    .pill{
+      display:inline-flex;align-items:center;border-radius:999px;
+      padding:3px 8px;font-size:.75rem;font-weight:700;
+      background:#efe7d8;color:#5d5448;white-space:nowrap;
+    }
+    .pill.ok{background:#e2f0e8;color:#2f7d56}
+    .pill.warn{background:#fff1cc;color:#86600d}
+    .pill.bad{background:#ffe4df;color:#a23b2f}
+    .empty{padding:28px;color:var(--muted);text-align:center}
+    .json{
+      max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      color:#665f56;
+    }
+    footer{margin-top:18px;color:var(--muted);font-size:.82rem;text-align:center}
+    @media(max-width:920px){
+      .filters{grid-template-columns:repeat(2,1fr)}
+      .stats{grid-template-columns:repeat(2,1fr)}
+    }
+    @media(max-width:560px){
+      .topin{padding:12px 14px}
+      main{padding:16px 14px 38px}
+      .filters,.stats{grid-template-columns:1fr}
+      .toolbar{align-items:stretch}
+      .toolbar .btn{width:100%}
+      .toolbar .spacer{display:none}
+    }
+    @media print{
+      body{background:#fff}
+      .topbar,.filters,.toolbar,.tabs,.btn,footer{display:none!important}
+      main{max-width:none;padding:0}
+      .panel{box-shadow:none;border:0}
+      .table-wrap{max-height:none;overflow:visible}
+      th{position:static}
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topin">
+      <div class="seal">LT</div>
+      <div class="brand">
+        <h1>Admin Limpieza Segura</h1>
+        <p>Uso, auditorías y exportación profesional</p>
+      </div>
+      <button class="btn ghost" id="logoutBtn" style="display:none">Salir</button>
+    </div>
+  </header>
+
+  <section class="login" id="loginView">
+    <div class="panel login-card">
+      <h2>Ingreso interno</h2>
+      <p>Usá tu usuario de Supabase para consultar los datos registrados por la app.</p>
+      <form class="login-grid" id="loginForm">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" placeholder="tu@email.com">
+        </div>
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" autocomplete="current-password" placeholder="Contraseña">
+        </div>
+        <button class="btn primary" type="submit">Ingresar</button>
+        <div class="notice" id="loginNotice"></div>
+      </form>
+    </div>
+  </section>
+
+  <main class="admin" id="adminView">
+    <div class="toolbar">
+      <button class="btn primary" id="refreshBtn">Actualizar</button>
+      <button class="btn brass" id="excelBtn">Exportar Excel</button>
+      <button class="btn sage" id="printBtn">PDF / imprimir</button>
+      <span class="spacer"></span>
+      <span class="pill" id="userPill"></span>
+    </div>
+
+    <section class="panel filters">
+      <div class="field">
+        <label for="dateFrom">Desde</label>
+        <input id="dateFrom" type="date">
+      </div>
+      <div class="field">
+        <label for="dateTo">Hasta</label>
+        <input id="dateTo" type="date">
+      </div>
+      <div class="field">
+        <label for="projectFilter">Proyecto</label>
+        <select id="projectFilter"><option value="">Todos</option></select>
+      </div>
+      <div class="field">
+        <label for="userFilter">Usuario</label>
+        <select id="userFilter"><option value="">Todos</option></select>
+      </div>
+      <div class="field">
+        <label for="actionFilter">Acción</label>
+        <select id="actionFilter"><option value="">Todas</option></select>
+      </div>
+      <div class="field">
+        <label for="searchFilter">Buscar</label>
+        <input id="searchFilter" type="search" placeholder="Producto, cliente, detalle...">
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="panel stat"><span>Usuarios</span><b id="statUsers">0</b></div>
+      <div class="panel stat"><span>Proyectos</span><b id="statProjects">0</b></div>
+      <div class="panel stat"><span>Eventos</span><b id="statEvents">0</b></div>
+      <div class="panel stat"><span>Auditorías</span><b id="statInspections">0</b></div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="activity">Actividad</button>
+      <button class="tab" data-tab="inspections">Auditorías</button>
+      <button class="tab" data-tab="results">Detalle de auditoría</button>
+    </nav>
+
+    <section class="panel table-card" id="activityCard">
+      <div class="table-head">
+        <div>
+          <h2>Actividad registrada</h2>
+          <p>Acciones realizadas dentro de la guía.</p>
+        </div>
+        <span class="pill" id="activityCount">0 filas</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Usuario</th><th>Proyecto</th><th>Acción</th><th>Detalle</th><th>Dispositivo</th></tr></thead>
+          <tbody id="activityBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel table-card" id="inspectionsCard" style="display:none">
+      <div class="table-head">
+        <div>
+          <h2>Auditorías guardadas</h2>
+          <p>Resumen por auditoría, producto y porcentaje.</p>
+        </div>
+        <span class="pill" id="inspectionCount">0 filas</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Hora</th><th>Usuario</th><th>Proyecto</th><th>Cliente</th><th>Sitio</th><th>Producto</th><th>Resultado</th><th>%</th><th>Dispositivo</th></tr></thead>
+          <tbody id="inspectionBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel table-card" id="resultsCard" style="display:none">
+      <div class="table-head">
+        <div>
+          <h2>Detalle de requisitos</h2>
+          <p>Cumplimiento por punto de auditoría.</p>
+        </div>
+        <span class="pill" id="resultCount">0 filas</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Auditoría</th><th>Código</th><th>Requisito</th><th>Resultado</th><th>Observaciones</th><th>Foto</th></tr></thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>Panel administrativo independiente. La app operativa no fue modificada.</footer>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://vgkyoyosjewdygxtnqvu.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZna3lveW9zamV3ZHlneHRucXZ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2NTAxNDAsImV4cCI6MjA5ODIyNjE0MH0.oDxSWg61UFLqMh2MeEW6yxarZAjobhEA6TWm0KS_7CA";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const $ = id => document.getElementById(id);
+    const state = {
+      session: null,
+      activeTab: "activity",
+      activity: [],
+      inspections: [],
+      results: [],
+      filteredActivity: [],
+      filteredInspections: [],
+      filteredResults: []
+    };
+
+    const actionLabels = {
+      app_open: "Abrió la app",
+      open_module: "Abrió módulo",
+      task_pick: "Eligió tarea",
+      open_product: "Abrió producto",
+      open_sds: "Abrió SDS",
+      ghs_quiz: "Quiz GHS",
+      emergency: "Emergencia",
+      search: "Búsqueda",
+      duda: "Envió duda",
+      helpful: "Valoró ficha",
+      compat_check: "Revisó compatibilidad",
+      inspection_started: "Inició auditoría",
+      inspection_result_changed: "Cambió resultado",
+      inspection_photo_added: "Agregó foto",
+      inspection_finished: "Finalizó auditoría",
+      inspection_exported: "Exportó auditoría",
+      inspection_saved: "Guardó auditoría"
+    };
+
+    function escapeHtml(value){
+      return String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" }[c]));
+    }
+
+    function fmtDate(value){
+      if(!value) return "-";
+      const d = new Date(value);
+      if(Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleString("es-CR", { dateStyle:"medium", timeStyle:"short" });
+    }
+
+    function asText(value){
+      if(value == null) return "";
+      if(typeof value === "object") return JSON.stringify(value);
+      return String(value);
+    }
+
+    function getActivityDate(row){
+      return row.created_at || row.inserted_at || row.ts || row.fecha || row.timestamp || "";
+    }
+
+    function getAction(row){
+      return row.accion || row.action || row.event_type || row.type || "";
+    }
+
+    function getDetail(row){
+      return row.detalle || row.metadata || row.payload || {};
+    }
+
+    function passDate(value){
+      const from = $("dateFrom").value;
+      const to = $("dateTo").value;
+      const d = value ? new Date(value) : null;
+      if(!d || Number.isNaN(d.getTime())) return true;
+      if(from && d < new Date(from + "T00:00:00")) return false;
+      if(to && d > new Date(to + "T23:59:59")) return false;
+      return true;
+    }
+
+    function pillForResult(value){
+      const v = String(value || "").toLowerCase();
+      let cls = "";
+      if(v.includes("cumple") || v.includes("aprob") || v === "ok") cls = "ok";
+      if(v.includes("parcial") || v.includes("observ")) cls = "warn";
+      if(v.includes("no") || v.includes("crit")) cls = "bad";
+      return `<span class="pill ${cls}">${escapeHtml(value || "-")}</span>`;
+    }
+
+    function showLoginError(message){
+      const box = $("loginNotice");
+      box.textContent = message;
+      box.classList.add("show");
+    }
+
+    function renderShell(){
+      const signed = Boolean(state.session?.user);
+      $("loginView").style.display = signed ? "none" : "grid";
+      $("adminView").classList.toggle("show", signed);
+      $("logoutBtn").style.display = signed ? "inline-flex" : "none";
+      $("userPill").textContent = signed ? state.session.user.email : "";
+    }
+
+    async function signIn(event){
+      event.preventDefault();
+      $("loginNotice").classList.remove("show");
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if(!email || !password){
+        showLoginError("Escribí email y contraseña.");
+        return;
+      }
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if(error){
+        showLoginError("No se pudo ingresar: " + error.message);
+        return;
+      }
+      state.session = data.session;
+      $("password").value = "";
+      renderShell();
+      await loadData();
+    }
+
+    async function signOut(){
+      await db.auth.signOut();
+      state.session = null;
+      renderShell();
+    }
+
+    async function loadTable(name, select="*", orderBy="created_at"){
+      let query = db.from(name).select(select).limit(5000);
+      try{ query = query.order(orderBy, { ascending:false }); }catch(_){}
+      const { data, error } = await query;
+      if(error){
+        console.warn(name, error.message);
+        return [];
+      }
+      return data || [];
+    }
+
+    async function loadData(){
+      $("refreshBtn").disabled = true;
+      try{
+        const [activity, inspections, results] = await Promise.all([
+          loadTable("gls_activity", "*", "created_at"),
+          loadTable("inspections", "*", "fecha"),
+          loadTable("inspection_results", "*", "inspection_id")
+        ]);
+        state.activity = activity;
+        state.inspections = inspections;
+        state.results = results;
+        populateFilters();
+        applyFilters();
+      }finally{
+        $("refreshBtn").disabled = false;
+      }
+    }
+
+    function populateSelect(id, values){
+      const current = $(id).value;
+      $(id).innerHTML = `<option value="">${id === "actionFilter" ? "Todas" : "Todos"}</option>` +
+        values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(actionLabels[v] || v)}</option>`).join("");
+      if(values.includes(current)) $(id).value = current;
+    }
+
+    function populateFilters(){
+      const projects = new Set();
+      const users = new Set();
+      const actions = new Set();
+      state.activity.forEach(r => {
+        if(r.proyecto) projects.add(r.proyecto);
+        if(r.nombre) users.add(r.nombre);
+        if(getAction(r)) actions.add(getAction(r));
+      });
+      state.inspections.forEach(r => {
+        if(r.proyecto) projects.add(r.proyecto);
+        if(r.usuario) users.add(r.usuario);
+      });
+      populateSelect("projectFilter", [...projects].sort());
+      populateSelect("userFilter", [...users].sort());
+      populateSelect("actionFilter", [...actions].sort());
+    }
+
+    function rowMatchesText(row, q){
+      if(!q) return true;
+      return JSON.stringify(row).toLowerCase().includes(q);
+    }
+
+    function applyFilters(){
+      const project = $("projectFilter").value;
+      const user = $("userFilter").value;
+      const action = $("actionFilter").value;
+      const q = $("searchFilter").value.trim().toLowerCase();
+
+      state.filteredActivity = state.activity.filter(r => {
+        if(project && r.proyecto !== project) return false;
+        if(user && r.nombre !== user) return false;
+        if(action && getAction(r) !== action) return false;
+        if(!passDate(getActivityDate(r))) return false;
+        return rowMatchesText(r, q);
+      });
+
+      state.filteredInspections = state.inspections.filter(r => {
+        if(project && r.proyecto !== project) return false;
+        if(user && r.usuario !== user) return false;
+        const dateValue = r.fecha ? r.fecha + "T12:00:00" : r.created_at;
+        if(!passDate(dateValue)) return false;
+        return rowMatchesText(r, q);
+      });
+
+      const inspectionIds = new Set(state.filteredInspections.map(r => r.id));
+      state.filteredResults = state.results.filter(r => {
+        if(inspectionIds.size && !inspectionIds.has(r.inspection_id)) return false;
+        return rowMatchesText(r, q);
+      });
+
+      renderStats();
+      renderTables();
+    }
+
+    function renderStats(){
+      const users = new Set([...state.filteredActivity.map(r => r.nombre), ...state.filteredInspections.map(r => r.usuario)].filter(Boolean));
+      const projects = new Set([...state.filteredActivity.map(r => r.proyecto), ...state.filteredInspections.map(r => r.proyecto)].filter(Boolean));
+      $("statUsers").textContent = users.size;
+      $("statProjects").textContent = projects.size;
+      $("statEvents").textContent = state.filteredActivity.length;
+      $("statInspections").textContent = state.filteredInspections.length;
+      $("activityCount").textContent = `${state.filteredActivity.length} filas`;
+      $("inspectionCount").textContent = `${state.filteredInspections.length} filas`;
+      $("resultCount").textContent = `${state.filteredResults.length} filas`;
+    }
+
+    function renderTables(){
+      $("activityBody").innerHTML = state.filteredActivity.length ? state.filteredActivity.map(r => {
+        const detail = getDetail(r);
+        return `<tr>
+          <td>${escapeHtml(fmtDate(getActivityDate(r)))}</td>
+          <td>${escapeHtml(r.nombre || "-")}</td>
+          <td>${escapeHtml(r.proyecto || "-")}</td>
+          <td>${escapeHtml(actionLabels[getAction(r)] || getAction(r) || "-")}</td>
+          <td class="json" title="${escapeHtml(asText(detail))}">${escapeHtml(asText(detail) || "-")}</td>
+          <td class="mono">${escapeHtml(r.device_id || "-")}</td>
+        </tr>`;
+      }).join("") : `<tr><td class="empty" colspan="6">Sin actividad para los filtros seleccionados.</td></tr>`;
+
+      $("inspectionBody").innerHTML = state.filteredInspections.length ? state.filteredInspections.map(r => `<tr>
+        <td>${escapeHtml(r.fecha || "-")}</td>
+        <td>${escapeHtml(r.hora || "-")}</td>
+        <td>${escapeHtml(r.usuario || "-")}</td>
+        <td>${escapeHtml(r.proyecto || "-")}</td>
+        <td>${escapeHtml(r.cliente || "-")}</td>
+        <td>${escapeHtml(r.edificio || "-")}</td>
+        <td>${escapeHtml(r.producto || "-")}</td>
+        <td>${pillForResult(r.cumplimiento)}</td>
+        <td>${escapeHtml(r.porcentaje ?? "-")}</td>
+        <td class="mono">${escapeHtml(r.device_id || "-")}</td>
+      </tr>`).join("") : `<tr><td class="empty" colspan="10">Sin auditorías para los filtros seleccionados.</td></tr>`;
+
+      $("resultBody").innerHTML = state.filteredResults.length ? state.filteredResults.map(r => `<tr>
+        <td class="mono">${escapeHtml(r.inspection_id || "-")}</td>
+        <td class="mono">${escapeHtml(r.requirement_codigo || "-")}</td>
+        <td>${escapeHtml(r.requirement_descripcion || "-")}</td>
+        <td>${pillForResult(r.resultado)}</td>
+        <td>${escapeHtml(r.observaciones || "-")}</td>
+        <td>${escapeHtml(r.foto || "-")}</td>
+      </tr>`).join("") : `<tr><td class="empty" colspan="6">Sin detalle para los filtros seleccionados.</td></tr>`;
+    }
+
+    function setTab(tab){
+      state.activeTab = tab;
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      $("activityCard").style.display = tab === "activity" ? "" : "none";
+      $("inspectionsCard").style.display = tab === "inspections" ? "" : "none";
+      $("resultsCard").style.display = tab === "results" ? "" : "none";
+    }
+
+    function worksheet(data, columns){
+      const rows = data.map(item => {
+        const out = {};
+        columns.forEach(col => out[col.header] = col.value(item));
+        return out;
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = columns.map(col => ({ wch: col.width || 18 }));
+      if(rows.length){
+        ws["!autofilter"] = { ref: XLSX.utils.encode_range(XLSX.utils.decode_range(ws["!ref"])) };
+      }
+      return ws;
+    }
+
+    function exportExcel(){
+      const wb = XLSX.utils.book_new();
+      const now = new Date();
+      const summary = [{
+        "Fecha de exportación": now.toLocaleString("es-CR"),
+        "Usuarios": $("statUsers").textContent,
+        "Proyectos": $("statProjects").textContent,
+        "Eventos": $("statEvents").textContent,
+        "Auditorías": $("statInspections").textContent
+      }];
+      const wsSummary = XLSX.utils.json_to_sheet(summary);
+      wsSummary["!cols"] = [{wch:22},{wch:12},{wch:12},{wch:12},{wch:12}];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Resumen");
+
+      XLSX.utils.book_append_sheet(wb, worksheet(state.filteredActivity, [
+        { header:"Fecha y hora", width:22, value:r => fmtDate(getActivityDate(r)) },
+        { header:"Usuario", width:24, value:r => r.nombre || "" },
+        { header:"Proyecto", width:24, value:r => r.proyecto || "" },
+        { header:"Acción", width:24, value:r => actionLabels[getAction(r)] || getAction(r) || "" },
+        { header:"Detalle", width:48, value:r => asText(getDetail(r)) },
+        { header:"Dispositivo", width:24, value:r => r.device_id || "" }
+      ]), "Actividad");
+
+      XLSX.utils.book_append_sheet(wb, worksheet(state.filteredInspections, [
+        { header:"Fecha", width:14, value:r => r.fecha || "" },
+        { header:"Hora", width:12, value:r => r.hora || "" },
+        { header:"Usuario", width:24, value:r => r.usuario || "" },
+        { header:"Proyecto", width:24, value:r => r.proyecto || "" },
+        { header:"Cliente", width:24, value:r => r.cliente || "" },
+        { header:"Edificio / sitio", width:26, value:r => r.edificio || "" },
+        { header:"Producto", width:30, value:r => r.producto || "" },
+        { header:"Cumplimiento", width:18, value:r => r.cumplimiento || "" },
+        { header:"Porcentaje", width:12, value:r => r.porcentaje ?? "" },
+        { header:"Observaciones", width:40, value:r => r.observaciones_generales || "" },
+        { header:"Dispositivo", width:24, value:r => r.device_id || "" }
+      ]), "Auditorias");
+
+      XLSX.utils.book_append_sheet(wb, worksheet(state.filteredResults, [
+        { header:"ID auditoría", width:34, value:r => r.inspection_id || "" },
+        { header:"Código", width:14, value:r => r.requirement_codigo || "" },
+        { header:"Requisito", width:58, value:r => r.requirement_descripcion || "" },
+        { header:"Resultado", width:16, value:r => r.resultado || "" },
+        { header:"Observaciones", width:42, value:r => r.observaciones || "" },
+        { header:"Foto", width:24, value:r => r.foto || "" }
+      ]), "Detalle auditoria");
+
+      const stamp = now.toISOString().slice(0,10);
+      XLSX.writeFile(wb, `Limpieza_Segura_Admin_${stamp}.xlsx`);
+    }
+
+    function bind(){
+      $("loginForm").addEventListener("submit", signIn);
+      $("logoutBtn").addEventListener("click", signOut);
+      $("refreshBtn").addEventListener("click", loadData);
+      $("excelBtn").addEventListener("click", exportExcel);
+      $("printBtn").addEventListener("click", () => window.print());
+      ["dateFrom","dateTo","projectFilter","userFilter","actionFilter","searchFilter"].forEach(id => {
+        $(id).addEventListener(id === "searchFilter" ? "input" : "change", applyFilters);
+      });
+      document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    }
+
+    async function init(){
+      bind();
+      const { data } = await db.auth.getSession();
+      state.session = data.session;
+      renderShell();
+      if(state.session) await loadData();
+      db.auth.onAuthStateChange(async (_event, session) => {
+        state.session = session;
+        renderShell();
+        if(session) await loadData();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
